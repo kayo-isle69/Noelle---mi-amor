@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" id="theme-meta" />
+  <meta name="description" content="Noelle — your local AI, no cloud, no leaks." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Noelle" />
+  <title>Noelle</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #0f0f1a;
+      --surface: #13131f;
+      --border: #2a2a4a;
+      --accent: #00ffc8;
+      --accent2: #ff3cac;
+      --accent3: #7b61ff;
+      --text: #e8e8f0;
+      --text-dim: #6a6a8a;
+      --glow: 0 0 20px rgba(0,255,200,0.3);
+      --glow2: 0 0 20px rgba(255,60,172,0.3);
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-display: 'Orbitron', sans-serif;
+      --font-crt: 'VT323', monospace;
+      --scanline: rgba(0,0,0,0.15);
+    }
+    [data-theme="light"] {
+      --bg: #f0f0f5;
+      --bg2: #e8e8f0;
+      --surface: #ffffff;
+      --border: #c0c0d8;
+      --accent: #008a6e;
+      --accent2: #cc1a88;
+      --accent3: #5a3fd4;
+      --text: #0a0a1f;
+      --text-dim: #6a6a8a;
+      --glow: 0 0 20px rgba(0,138,110,0.2);
+      --glow2: 0 0 20px rgba(204,26,136,0.2);
+      --scanline: rgba(255,255,255,0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      overflow-x: hidden;
+    }
+
+    /* CRT scanlines overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        var(--scanline) 0px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 9999;
+      animation: scanroll 8s linear infinite;
+    }
+    @keyframes scanroll {
+      from { background-position: 0 0; }
+      to { background-position: 0 100px; }
+    }
+
+    /* Noise texture */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0.4;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+      position: relative;
+    }
+
+    /* Grid background */
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.18;
+      pointer-events: none;
+    }
+
+    /* Corner brackets decoration */
+    .corner {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .corner--tl { top: 16px; left: 16px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+    .corner--tr { top: 16px; right: 16px; border-top: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+    .corner--bl { bottom: 16px; left: 16px; border-bottom: 2px solid var(--accent2); border-left: 2px solid var(--accent2); }
+    .corner--br { bottom: 16px; right: 16px; border-bottom: 2px solid var(--accent2); border-right: 2px solid var(--accent2); }
+
+    /* Theme toggle */
+    .theme-toggle {
+      position: fixed;
+      top: 20px;
+      right: 80px;
+      z-index: 100;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 36px;
+      height: 36px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .theme-toggle:hover { border-color: var(--accent); box-shadow: var(--glow); }
+
+    /* Hero section */
+    .hero {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      max-width: 600px;
+      width: 100%;
+    }
+
+    .logo-wrap {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 0.5rem;
+    }
+
+    .logo-tag {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.75rem;
+      animation: blink 2s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .logo {
+      font-family: var(--font-display);
+      font-size: clamp(3.5rem, 14vw, 6.5rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--text);
+      position: relative;
+      animation: glitch-logo 6s infinite;
+    }
+    .logo span { color: var(--accent); }
+
+    @keyframes glitch-logo {
+      0%, 89%, 100% { transform: none; text-shadow: none; clip-path: none; }
+      90% {
+        transform: translate(-2px, 0);
+        text-shadow: 2px 0 var(--accent2);
+        clip-path: polygon(0 20%, 100% 20%, 100% 40%, 0 40%);
+      }
+      91% {
+        transform: translate(2px, 0);
+        text-shadow: -2px 0 var(--accent3);
+        clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%);
+      }
+      92% { transform: none; text-shadow: none; clip-path: none; }
+      93% {
+        transform: translate(-1px, 1px);
+        text-shadow: 1px 0 var(--accent2);
+      }
+      94% { transform: none; text-shadow: none; }
+    }
+
+    .tagline {
+      font-family: var(--font-crt);
+      font-size: clamp(1.1rem, 4vw, 1.5rem);
+      color: var(--text-dim);
+      margin: 1rem 0 2.5rem;
+      letter-spacing: 0.05em;
+    }
+    .tagline .hi { color: var(--accent2); }
+
+    /* Status checker */
+    .status-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+      text-align: left;
+      position: relative;
+      overflow: hidden;
+    }
+    .status-box::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent3), var(--accent2));
+      animation: slide-bar 2s linear infinite;
+      background-size: 200% 100%;
+    }
+    @keyframes slide-bar {
+      from { background-position: 100% 0; }
+      to { background-position: -100% 0; }
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+    .status-row + .status-row { margin-top: 0.5rem; }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .status-dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse-dot 2s infinite; }
+    .status-dot.offline { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+    @keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .status-label { flex: 1; }
+    .status-value { color: var(--text); font-family: var(--font-mono); }
+
+    .copy-cmd {
+      margin-top: 0.75rem;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      padding: 0.5rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      display: none;
+    }
+    .copy-cmd.visible { display: flex; }
+    .copy-cmd code { color: var(--accent); font-family: var(--font-mono); }
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 3px;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: rgba(0,255,200,0.1); }
+
+    /* CTA button */
+    .cta-wrap { display: flex; flex-direction: column; gap: 0.75rem; align-items: center; }
+
+    .btn-launch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.9rem 2.5rem;
+      background: transparent;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-decoration: none;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      overflow: hidden;
+      width: 100%;
+      max-width: 320px;
+    }
+    .btn-launch::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform: translateX(-101%);
+      transition: transform 0.25s ease;
+      z-index: 0;
+    }
+    .btn-launch:hover::before { transform: translateX(0); }
+    .btn-launch:hover { color: var(--bg); box-shadow: var(--glow); }
+    .btn-launch span { position: relative; z-index: 1; }
+    .btn-launch.disabled {
+      border-color: var(--border);
+      color: var(--text-dim);
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .btn-secondary {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      background: none;
+      border: none;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      padding: 0;
+    }
+    .btn-secondary:hover { color: var(--accent2); }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      margin-top: 2.5rem;
+      width: 100%;
+      max-width: 600px;
+      position: relative;
+      z-index: 1;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.85rem 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .feature-card:hover { border-color: var(--accent3); box-shadow: 0 0 12px rgba(123,97,255,0.2); }
+    .feature-icon { font-size: 1.2rem; margin-bottom: 0.4rem; }
+    .feature-title {
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--accent3);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+    .feature-desc {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* Version badge */
+    .version-badge {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-crt);
+      font-size: 1rem;
+      color: var(--text-dim);
+      letter-spacing: 0.2em;
+      z-index: 10;
+    }
+    .version-badge span { color: var(--accent2); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 1000;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 400px) {
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg"></div>
+  <div class="corner corner--tl"></div>
+  <div class="corner corner--tr"></div>
+  <div class="corner corner--bl"></div>
+  <div class="corner corner--br"></div>
+
+  <button class="theme-toggle" id="themeToggle" title="Toggle theme">☀</button>
+
+  <main class="page">
+    <div class="hero">
+      <span class="logo-tag">[ SYS::INIT ]</span>
+      <div class="logo-wrap">
+        <h1 class="logo">NO<span>E</span>LLE</h1>
+      </div>
+      <p class="tagline">your local ai. <span class="hi">no cloud. no leaks.</span></p>
+
+      <!-- Status checker -->
+      <div class="status-box">
+        <div class="status-row">
+          <div class="status-dot" id="ollamaDot"></div>
+          <span class="status-label">OLLAMA ENGINE</span>
+          <span class="status-value" id="ollamaStatus">SCANNING...</span>
+        </div>
+        <div class="status-row">
+          <div class="status-dot" id="modelDot"></div>
+          <span class="status-label">QWEN2.5-CODER</span>
+          <span class="status-value" id="modelStatus">—</span>
+        </div>
+        <div class="copy-cmd" id="copyCmd">
+          <code>ollama serve &amp;&amp; ollama run qwen2.5-coder</code>
+          <button class="copy-btn" onclick="copyCommand()">COPY</button>
+        </div>
+      </div>
+
+      <div class="cta-wrap">
+        <a href="app.html" class="btn-launch disabled" id="launchBtn">
+          <span>▶ LAUNCH NOELLE</span>
+        </a>
+        <button class="btn-secondary" onclick="recheck()">↺ recheck connection</button>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="feature-card">
+        <div class="feature-icon">🧠</div>
+        <div class="feature-title">Local AI</div>
+        <div class="feature-desc">Runs on your device via Ollama. Zero data leaves your phone.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎙</div>
+        <div class="feature-title">Voice Input</div>
+        <div class="feature-desc">Speak your prompts. Web Speech API, no internet needed.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📴</div>
+        <div class="feature-title">Offline First</div>
+        <div class="feature-desc">Service worker caches everything. Works without a connection.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <div class="feature-title">Skills [soon]</div>
+        <div class="feature-desc">Add automations, tools, and AI-powered skills to Noelle.</div>
+      </div>
+    </div>
+  </main>
+
+  <div class="version-badge">v<span>0.1</span>.0 — NOELLE</div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Theme
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    let theme = localStorage.getItem('noelle-theme') || 'dark';
+    applyTheme(theme);
+
+    function applyTheme(t) {
+      theme = t;
+      root.setAttribute('data-theme', t);
+      themeToggle.textContent = t === 'dark' ? '☀' : '☾';
+      document.getElementById('theme-meta').content = t === 'dark' ? '#0a0a0f' : '#f0f0f5';
+      localStorage.setItem('noelle-theme', t);
+    }
+    themeToggle.addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
+
+    // Status check
+    const OLLAMA_URL = 'http://localhost:11434';
+    const MODEL = 'qwen2.5-coder';
+
+    async function checkOllama() {
+      const dot = document.getElementById('ollamaDot');
+      const status = document.getElementById('ollamaStatus');
+      const mDot = document.getElementById('modelDot');
+      const mStatus = document.getElementById('modelStatus');
+      const copyCmd = document.getElementById('copyCmd');
+      const launchBtn = document.getElementById('launchBtn');
+
+      status.textContent = 'SCANNING...';
+      dot.className = 'status-dot';
+
+      try {
+        const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3000) });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+
+        dot.className = 'status-dot online';
+        status.textContent = 'ONLINE';
+
+        // Check model
+        const models = data.models || [];
+        const found = models.find(m => m.name.toLowerCase().includes(MODEL));
+        if (found) {
+          mDot.className = 'status-dot online';
+          mStatus.textContent = 'READY';
+          launchBtn.classList.remove('disabled');
+          copyCmd.classList.remove('visible');
+        } else {
+          mDot.className = 'status-dot offline';
+          mStatus.textContent = 'NOT FOUND';
+          copyCmd.classList.add('visible');
+          launchBtn.classList.add('disabled');
+        }
+      } catch {
+        dot.className = 'status-dot offline';
+        status.textContent = 'OFFLINE';
+        mDot.className = 'status-dot';
+        mStatus.textContent = '—';
+        copyCmd.classList.add('visible');
+        launchBtn.classList.add('disabled');
+      }
+    }
+
+    function recheck() { checkOllama(); }
+
+    function copyCommand() {
+      navigator.clipboard.writeText('ollama serve && ollama run qwen2.5-coder')
+        .then(() => showToast('Command copied!'))
+        .catch(() => showToast('Copy failed — do it manually'));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // Service worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    checkOllama();
+    // Auto-recheck every 10s
+    setInterval(checkOllama, 10000);
+  </script>
+</body>
+</html>
